@@ -8,7 +8,11 @@ cosine similarity. Swap `TfidfVectorizer` for a real embedding model
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import json
+import pickle
+from dataclasses import dataclass, asdict
+from pathlib import Path
+
 import numpy as np
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
@@ -56,3 +60,21 @@ class VectorStore:
         sims = cosine_similarity(qv, self.matrix)[0]
         top = np.argsort(sims)[::-1][:k]
         return [(self.chunks[i], float(sims[i])) for i in top]
+
+    def save(self, path: Path) -> None:
+        path.mkdir(parents=True, exist_ok=True)
+        (path / "chunks.json").write_text(
+            json.dumps([asdict(c) for c in self.chunks], indent=2))
+        with (path / "model.pkl").open("wb") as f:
+            pickle.dump({"vectorizer": self.vectorizer, "matrix": self.matrix}, f)
+
+    @classmethod
+    def load(cls, path: Path) -> "VectorStore":
+        store = cls()
+        chunks = json.loads((path / "chunks.json").read_text())
+        store.chunks = [Chunk(**c) for c in chunks]
+        with (path / "model.pkl").open("rb") as f:
+            blob = pickle.load(f)
+        store.vectorizer = blob["vectorizer"]
+        store.matrix = blob["matrix"]
+        return store
