@@ -4,8 +4,9 @@ Retrieval runs fully offline (TF-IDF cosine). Generation has three backends,
 chosen automatically in priority order:
   1. Claude  — when ANTHROPIC_API_KEY is set to a real value.
   2. Local model — when USE_LOCAL_LLM=1 (or LOCAL_LLM_MODEL is set); talks to a
-     local Ollama server over plain HTTP.
-  3. Extractive mock — stitches the retrieved chunks into a cited answer.
+     local Ollama server over plain HTTP (no cloud key, no extra dependency).
+  3. Extractive mock — stitches the retrieved chunks into a cited answer so the
+     demo always runs with zero setup.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ import os
 import urllib.error
 import urllib.request
 from pathlib import Path
+
 from vectorstore import Chunk, VectorStore
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -81,7 +83,12 @@ def _generate_local(context: str, question: str) -> str:
 
 
 def _mock_answer(hits: list[tuple[Chunk, float]]) -> str:
-    """Offline fallback: stitch the retrieved chunks into a cited extract."""
+    """Offline fallback: stitch the retrieved chunks into a cited extract.
+
+    The real LLM path synthesizes across all k chunks; this mirrors that by
+    returning the deduplicated retrieved context with per-source citations,
+    so the grounding fact is present whenever retrieval succeeded.
+    """
     if not hits:
         return "I don't have that information."
     seen, parts = set(), []
@@ -110,7 +117,7 @@ def answer(question: str, k: int = 3, store: VectorStore | None = None) -> dict:
             text = _generate_local(context, question)
         else:
             text = _mock_answer(hits)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - demo resilience
         text = f"[{backend} generation failed: {exc}] Falling back.\n" + \
             _mock_answer(hits)
         backend = "mock"
@@ -122,3 +129,17 @@ def answer(question: str, k: int = 3, store: VectorStore | None = None) -> dict:
         "used_llm": backend != "mock",
         "sources": [{"doc": c.doc, "score": round(s, 3)} for c, s in hits],
     }
+
+
+def main() -> None:
+    import sys
+
+    q = " ".join(sys.argv[1:]) or "How many PTO days do full-time employees get?"
+    res = answer(q)
+    print(f"\nQ: {res['question']}")
+    print(f"A: {res['answer']}")
+    print(f"\n(backend={res['backend']})  sources: {res['sources']}")
+
+
+if __name__ == "__main__":
+    main()
