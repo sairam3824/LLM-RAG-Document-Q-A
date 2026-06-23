@@ -1,0 +1,7 @@
+Northwind Robotics — Information Security Policy
+
+All employees must enable two-factor authentication (2FA) on company accounts.
+Passwords must be at least 14 characters and rotated every 180 days. Customer
+data must never be copied to personal devices. Security incidents must be
+reported to security@northwind.example within 1 hour of discovery. Laptops are
+encrypted with full-disk encryption by default.

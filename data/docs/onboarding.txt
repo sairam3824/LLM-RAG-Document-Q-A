@@ -1,0 +1,6 @@
+Northwind Robotics — Engineering Onboarding
+
+New engineers are assigned an onboarding buddy for their first 30 days. The
+standard laptop is a 16-inch MacBook Pro. Access to production systems requires
+completing the security training and manager sign-off. The first deploy to
+staging is expected within the first two weeks. Standups are daily at 9:30 AM.

@@ -1,0 +1,6 @@
+Northwind Robotics — Expense Reimbursement Policy
+
+Business expenses under 75 USD do not require a receipt. Expenses of 75 USD or
+more require an itemized receipt uploaded to the finance portal. Meal expenses
+are capped at 60 USD per day while travelling. Reimbursements are processed on
+the 15th and last day of each month. Personal entertainment is not reimbursable.

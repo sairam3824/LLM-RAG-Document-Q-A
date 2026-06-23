@@ -1,0 +1,47 @@
+{
+  "n_questions": 5,
+  "retrieval_hit_rate": 1.0,
+  "answer_accuracy": 1.0,
+  "rows": [
+    {
+      "q": "How many PTO days do full-time employees get per year?",
+      "source": "pto_policy.txt",
+      "expect": "18",
+      "hit": true,
+      "answer_ok": true,
+      "judge": 1.0
+    },
+    {
+      "q": "How many days a week can I work remotely?",
+      "source": "remote_work.txt",
+      "expect": "3",
+      "hit": true,
+      "answer_ok": true,
+      "judge": 1.0
+    },
+    {
+      "q": "What is the minimum password length?",
+      "source": "security.txt",
+      "expect": "14",
+      "hit": true,
+      "answer_ok": true,
+      "judge": 1.0
+    },
+    {
+      "q": "What is the daily meal cap while travelling?",
+      "source": "expenses.txt",
+      "expect": "60",
+      "hit": true,
+      "answer_ok": true,
+      "judge": 1.0
+    },
+    {
+      "q": "What laptop do new engineers get?",
+      "source": "onboarding.txt",
+      "expect": "MacBook",
+      "hit": true,
+      "answer_ok": true,
+      "judge": 1.0
+    }
+  ]
+}
