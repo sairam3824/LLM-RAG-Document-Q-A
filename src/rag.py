@@ -2,7 +2,7 @@
 
 Retrieval runs fully offline (TF-IDF cosine). Generation has three backends,
 chosen automatically in priority order:
-  1. Claude
+  1. Claude  — when ANTHROPIC_API_KEY is set to a real value.
   2. Local model — when USE_LOCAL_LLM=1 (or LOCAL_LLM_MODEL is set); talks to a
      local Ollama server over plain HTTP.
   3. Extractive mock — stitches the retrieved chunks into a cited answer.
@@ -19,6 +19,11 @@ from vectorstore import Chunk, VectorStore
 
 ROOT = Path(__file__).resolve().parents[1]
 INDEX = ROOT / "data" / "index"
+
+# --- Placeholder. Export the real value before running for live generation: ---
+#     export ANTHROPIC_API_KEY="sk-ant-..."
+PLACEHOLDER_KEY = "sk-ant-REPLACE_ME"
+MODEL = "claude-sonnet-4-6"
 
 # --- Local model defaults (override via env vars) ---
 LOCAL_LLM_URL = os.environ.get("LOCAL_LLM_URL", "http://localhost:11434")
@@ -38,6 +43,17 @@ def _format_context(hits: list[tuple[Chunk, float]]) -> str:
 def _local_requested() -> bool:
     return (os.environ.get("USE_LOCAL_LLM", "").lower() in {"1", "true", "yes"}
             or "LOCAL_LLM_MODEL" in os.environ)
+
+
+def _generate_claude(key: str, context: str, question: str) -> str:
+    import anthropic
+
+    client = anthropic.Anthropic(api_key=key)
+    msg = client.messages.create(
+        model=MODEL, max_tokens=400, system=SYSTEM_PROMPT,
+        messages=[{"role": "user",
+                   "content": f"Context:\n{context}\n\nQuestion: {question}"}])
+    return msg.content[0].text
 
 
 def _generate_local(context: str, question: str) -> str:
@@ -83,9 +99,13 @@ def answer(question: str, k: int = 3, store: VectorStore | None = None) -> dict:
     hits = store.search(question, k=k)
     context = _format_context(hits)
 
+    key = os.environ.get("ANTHROPIC_API_KEY", PLACEHOLDER_KEY)
     backend = "mock"
     try:
-        if _local_requested():
+        if key and key != PLACEHOLDER_KEY:
+            backend = "claude"
+            text = _generate_claude(key, context, question)
+        elif _local_requested():
             backend = "local"
             text = _generate_local(context, question)
         else:
