@@ -3,18 +3,26 @@
 Retrieval runs fully offline (TF-IDF cosine). Generation has three backends,
 chosen automatically in priority order:
   1. Claude
-  2. Local model
-  3. Extractive mock — stitches the retrieved chunks into a cited answer so the
-     demo always runs with zero setup.
+  2. Local model — when USE_LOCAL_LLM=1 (or LOCAL_LLM_MODEL is set); talks to a
+     local Ollama server over plain HTTP.
+  3. Extractive mock — stitches the retrieved chunks into a cited answer.
 """
 
 from __future__ import annotations
 
+import json
+import os
+import urllib.error
+import urllib.request
 from pathlib import Path
 from vectorstore import Chunk, VectorStore
 
 ROOT = Path(__file__).resolve().parents[1]
 INDEX = ROOT / "data" / "index"
+
+# --- Local model defaults (override via env vars) ---
+LOCAL_LLM_URL = os.environ.get("LOCAL_LLM_URL", "http://localhost:11434")
+LOCAL_LLM_MODEL = os.environ.get("LOCAL_LLM_MODEL", "llama3")
 
 SYSTEM_PROMPT = (
     "You are a precise company-handbook assistant. Answer ONLY from the provided "
@@ -25,6 +33,35 @@ SYSTEM_PROMPT = (
 
 def _format_context(hits: list[tuple[Chunk, float]]) -> str:
     return "\n\n".join(f"[{c.doc}] {c.text}" for c, _ in hits)
+
+
+def _local_requested() -> bool:
+    return (os.environ.get("USE_LOCAL_LLM", "").lower() in {"1", "true", "yes"}
+            or "LOCAL_LLM_MODEL" in os.environ)
+
+
+def _generate_local(context: str, question: str) -> str:
+    """Generate via a local Ollama server (Ollama /api/chat)."""
+    payload = json.dumps({
+        "model": LOCAL_LLM_MODEL,
+        "messages": [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user",
+             "content": f"Context:\n{context}\n\nQuestion: {question}"}],
+        "stream": False,
+    }).encode()
+    req = urllib.request.Request(
+        LOCAL_LLM_URL.rstrip("/") + "/api/chat", data=payload,
+        headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=120) as resp:
+            return json.loads(resp.read())["message"]["content"]
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            raise RuntimeError(
+                f"Local model '{LOCAL_LLM_MODEL}' not found. Pull it first: "
+                f"ollama pull {LOCAL_LLM_MODEL}") from exc
+        raise
 
 
 def _mock_answer(hits: list[tuple[Chunk, float]]) -> str:
@@ -44,14 +81,24 @@ def _mock_answer(hits: list[tuple[Chunk, float]]) -> str:
 def answer(question: str, k: int = 3, store: VectorStore | None = None) -> dict:
     store = store or VectorStore.load(INDEX)
     hits = store.search(question, k=k)
+    context = _format_context(hits)
 
     backend = "mock"
-    text = _mock_answer(hits)
+    try:
+        if _local_requested():
+            backend = "local"
+            text = _generate_local(context, question)
+        else:
+            text = _mock_answer(hits)
+    except Exception as exc:
+        text = f"[{backend} generation failed: {exc}] Falling back.\n" + \
+            _mock_answer(hits)
+        backend = "mock"
 
     return {
         "question": question,
         "answer": text,
         "backend": backend,
-        "used_llm": False,
+        "used_llm": backend != "mock",
         "sources": [{"doc": c.doc, "score": round(s, 3)} for c, s in hits],
     }
