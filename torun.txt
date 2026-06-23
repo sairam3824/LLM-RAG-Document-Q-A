@@ -1,0 +1,28 @@
+HOW TO RUN — LLM RAG Document Q&A
+=================================
+
+1. Install dependencies:
+       pip install -r requirements.txt
+
+2. (Optional) Choose a generation backend:
+   a) Claude:       export ANTHROPIC_API_KEY="sk-ant-..."
+   b) Local model:  export USE_LOCAL_LLM=1
+                    export LOCAL_LLM_MODEL="qwen3:4b"   # any installed Ollama model
+                    (needs a local Ollama server: https://ollama.com)
+   Priority is Claude -> local -> mock. With none set, it runs offline and
+   returns extractive cited answers so the demo always works.
+
+3. Build + index the sample knowledge base:
+       python3 src/generate_docs.py
+       python3 src/ingest.py
+
+4. Run the evaluation harness (retrieval hit-rate + answer accuracy):
+       python3 src/evaluate.py
+
+5. Ask a one-off question from the CLI:
+       python3 src/rag.py "How many days can I work remotely?"
+
+6. Launch the chat UI:
+       streamlit run app.py
+
+Or just run everything:  ./run.sh
